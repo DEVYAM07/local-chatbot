@@ -1,0 +1,20 @@
+[project]
+name = "football-rag"
+version = "0.1.0"
+description = "Football RAG pipeline for local Ollama + ChromaDB on macOS"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "requests>=2.31.0",
+  "beautifulsoup4>=4.12.0",
+  "chromadb>=0.5.0",
+  "python-dotenv>=1.0.0",
+]
+
+[dependency-groups]
+dev = [
+  "ruff>=0.5.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
