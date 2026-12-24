@@ -255,14 +255,6 @@ els.welcomeInput.addEventListener("keydown", (e) => {
 });
 els.welcomeSend.addEventListener("click", sendFromWelcome);
 
-function sendFromWelcome() {
-  const text = els.welcomeInput.value.trim();
-  if (!text || isStreaming) return;
-  els.welcomeInput.value = "";
-  autosize(els.welcomeInput);
-  startConversation(text);
-}
-
 els.chips.addEventListener("click", (e) => {
   const chip = e.target.closest(".chip");
   if (!chip || isStreaming) return;
@@ -300,11 +292,11 @@ function appendMessage(role, content, sources = [], scroll = true) {
     const sourcesHtml = sources.length
       ? `
       <div class="sources-wrap">
-        <div class="sources-pill" id="pill-${wrapper.dataset.id || Math.random()}">
+        <div class="sources-pill">
           <span class="em-dot" aria-hidden="true"></span>
           Sources &middot; <span class="src-count">${sources.length}</span> article${sources.length !== 1 ? "s" : ""}
         </div>
-        <div class="sources-body" id="body-${wrapper.dataset.id || Math.random()}">
+        <div class="sources-body">
           ${sources
             .map(
               (s) => `
@@ -333,7 +325,7 @@ function appendMessage(role, content, sources = [], scroll = true) {
     const body = wrapper.querySelector(".sources-body");
     if (pill && body) {
       pill.addEventListener("click", () => {
-        const open = body.classList.toggle("open");
+        body.classList.toggle("open");
       });
     }
     // wire copy
@@ -381,21 +373,36 @@ function scrollBottom() {
 
 /* ---------- SSE chat ---------- */
 function startConversation(message) {
+  // Single turn-state object: eliminates all cross-scope ReferenceErrors
+  const turn = {
+    text: "",
+    sources: [],
+    userMessage: message,
+    assistantMsg: null,
+    conversation: currentChatId ? findChat(currentChatId) : null,
+    contentEl: null,
+    sourcesEl: null,
+    actionsEl: null,
+  };
+
   appendMessage("user", message, [], false);
   els.emptyState.classList.add("hidden");
-  const bot = appendMessage("assistant", "", [], false);
+  turn.assistantMsg = appendMessage("assistant", "", [], false);
+  turn.contentEl = turn.assistantMsg.querySelector(".bubble");
+  turn.sourcesEl = turn.assistantMsg.querySelector(".sources-body");
+  turn.actionsEl = turn.assistantMsg.querySelector(".msg-actions");
+
+  // Wire pill toggle against the pre-rendered DOM elements
+  const pill = turn.assistantMsg.querySelector(".sources-pill");
+  if (pill && turn.sourcesEl) {
+    pill.addEventListener("click", () => {
+      turn.sourcesEl.classList.toggle("open");
+    });
+  }
+
   showTyping();
   isStreaming = true;
   setComposerState(false);
-
-  let fullText = "";
-  let fullSources = [];
-  let sourcesRendered = false;
-  let pillEl = null;
-  let bodyEl = null;
-
-  const pill = bot.querySelector(".sources-pill");
-  const body = bot.querySelector(".sources-body");
 
   controller = new AbortController();
 
@@ -410,7 +417,6 @@ function startConversation(message) {
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
-      let currentEvent = null;
 
       hideTyping();
 
@@ -433,7 +439,7 @@ function startConversation(message) {
           }
           dataStr = dataStr.trim();
           if (!eventName || !dataStr) continue;
-          handleSSE(eventName, dataStr, { pill, body, bot, userMessage: message });
+          handleSSE(eventName, dataStr, turn);
         }
       }
 
@@ -446,91 +452,63 @@ function startConversation(message) {
           if (line.startsWith("event: ")) eventName = line.slice(7).trim();
           else if (line.startsWith("data: ")) dataStr += line.slice(6) + "\n";
         }
-        if (eventName) handleSSE(eventName, dataStr.trim(), { pill, body, bot, userMessage: message });
+        if (eventName) handleSSE(eventName, dataStr.trim(), turn);
       }
 
-      handleSSE("done", "{}", { pill, body, bot, userMessage: message });
+      handleSSE("done", "{}", turn);
     })
     .catch((err) => {
       hideTyping();
       isStreaming = false;
       setComposerState(true);
       if (err.name === "AbortError") {
-        if (fullText) {
-          bot.querySelector(".bubble").innerHTML = renderMarkdown(fullText + "\n\n*Stopped.*");
+        if (turn.text && turn.contentEl) {
+          turn.contentEl.innerHTML = renderMarkdown(turn.text + "\n\n*Stopped.*");
         }
         return;
       }
-      const bubble = bot.querySelector(".bubble");
-      bubble.innerHTML = renderMarkdown(
-        (fullText ? fullText + "\n\n" : "") +
-          "*Something went wrong. Please try again.*"
-      );
+      if (turn.contentEl) {
+        turn.contentEl.innerHTML = renderMarkdown(
+          (turn.text ? turn.text + "\n\n" : "") +
+            "*Something went wrong. Please try again.*"
+        );
+      }
       console.error("Chat error:", err);
     });
 }
 
-function handleSSE(event, data, ui) {
+function handleSSE(event, data, turn) {
   if (event === "sources") {
     try {
-      fullSources = JSON.parse(data);
+      turn.sources = JSON.parse(data);
     } catch (e) {
-      fullSources = [];
+      turn.sources = [];
     }
-    const bubble = ui.bot.querySelector(".bubble");
-    let pill = ui.bot.querySelector(".sources-pill");
-    let body = ui.bot.querySelector(".sources-body");
-    if (!pill) {
-      pill = document.createElement("div");
-      pill.className = "sources-pill";
-      pill.innerHTML = `
-        <span class="em-dot" aria-hidden="true"></span>
-        Sources &middot; <span class="src-count">${fullSources.length}</span> article${fullSources.length !== 1 ? "s" : ""}
-      `;
-      body = document.createElement("div");
-      body.className = "sources-body";
-      const actions = document.createElement("div");
-      actions.className = "msg-actions";
-      actions.style.cssText = "margin-top:6px; display:flex; align-items:center; gap:8px;";
-      const copyBtn = document.createElement("button");
-      copyBtn.className = "copy-btn";
-      copyBtn.title = "Copy response";
-      copyBtn.textContent = "⎌";
-      actions.appendChild(copyBtn);
-      bubble.parentNode.insertBefore(pill, bubble.nextSibling);
-      bubble.parentNode.insertBefore(body, pill.nextSibling);
-      bubble.parentNode.insertBefore(actions, body.nextSibling);
-      pill.addEventListener("click", () => body.classList.toggle("open"));
-      copyBtn.addEventListener("click", () => {
-        const bubbleText = ui.bot.querySelector(".bubble").textContent || "";
-        navigator.clipboard.writeText(bubbleText).then(() => {
-          const orig = copyBtn.textContent;
-          copyBtn.textContent = "✓";
-          setTimeout(() => (copyBtn.textContent = orig), 1200);
-        });
-      });
-    }
-    const count = pill.querySelector(".src-count");
-    if (count) count.textContent = String(fullSources.length);
-    body.innerHTML = fullSources
-      .map(
-        (s) => `
+
+    // Update the pre-rendered sources body (created by appendMessage)
+    if (turn.sourcesEl) {
+      const countEl = turn.sourcesEl.parentNode.querySelector(".src-count");
+      if (countEl) countEl.textContent = String(turn.sources.length);
+      turn.sourcesEl.innerHTML = turn.sources
+        .map(
+          (s) => `
         <div class="source-item">
           <div class="src-title">${escapeHtml(s.source_title || s.title || "Untitled")}</div>
           <div class="src-meta">${escapeHtml(s.section || "")}</div>
           <div class="src-excerpt">${escapeHtml(s.excerpt || "")}</div>
         </div>
       `
-      )
-      .join("");
-    sourcesRendered = true;
+        )
+        .join("");
+    }
   } else if (event === "token") {
     try {
       const obj = JSON.parse(data);
       const text = obj.text || "";
-      fullText += text;
-      const bubble = ui.bot.querySelector(".bubble");
-      bubble.innerHTML = renderMarkdown(fullText);
+      turn.text += text;
+      if (turn.contentEl) {
+        turn.contentEl.innerHTML = renderMarkdown(turn.text);
+      }
       scrollBottom();
     } catch (e) {
       // ignore malformed token frames
@@ -539,16 +517,13 @@ function handleSSE(event, data, ui) {
     isStreaming = false;
     setComposerState(true);
     // Persist conversation
-    if (currentChatId) {
-      const c = findChat(currentChatId);
-      if (c) {
-        c.messages.push({ role: "assistant", content: fullText, sources: fullSources });
-        c.preview = fullText.slice(0, 90);
-        saveChats();
-        renderChatLists();
-      }
+    if (turn.conversation) {
+      turn.conversation.messages.push({ role: "assistant", content: turn.text, sources: turn.sources });
+      turn.conversation.preview = turn.text.slice(0, 90);
+      saveChats();
+      renderChatLists();
     } else {
-      addChat(ui.userMessage, fullText, fullSources);
+      addChat(turn.userMessage, turn.text, turn.sources);
     }
     scrollBottom();
   } else if (event === "error") {
@@ -560,8 +535,9 @@ function handleSSE(event, data, ui) {
       const obj = JSON.parse(data);
       if (obj.message) msg = obj.message;
     } catch (e) {}
-    const bubble = ui.bot.querySelector(".bubble");
-    bubble.innerHTML = renderMarkdown((fullText ? fullText + "\n\n" : "") + "*" + msg + "*");
+    if (turn.contentEl) {
+      turn.contentEl.innerHTML = renderMarkdown((turn.text ? turn.text + "\n\n" : "") + "*" + msg + "*");
+    }
     scrollBottom();
     console.error("SSE error:", data);
   }
