@@ -1,24 +1,25 @@
 #!/usr/bin/env bash
+# Football RAG Agent healthcheck.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 ENV_FILE="${ROOT_DIR}/.env"
-
-# Load .env if present
 if [[ -f "${ENV_FILE}" ]]; then
   set -a; . "${ENV_FILE}"; set +a
 fi
 
-OLLAMA_BASE_URL="${OLLAMA_BASE_URL:-http://127.0.0.1:11434}"
-WEBUI_PORT="${WEBUI_PORT:-8080}"
-MODEL_NAME="${MODEL_NAME:-general-assistant}"
-BASE_MODEL="${BASE_MODEL:-llama3.2:3b}"
+OLLAMA_HOST="${OLLAMA_HOST:-http://127.0.0.1:11434}"
 EMBED_MODEL="${EMBED_MODEL:-nomic-embed-text}"
 RAG_MODEL_NAME="${RAG_MODEL_NAME:-football-assistant}"
+APP_HOST="${APP_HOST:-127.0.0.1}"
+APP_PORT="${APP_PORT:-8000}"
 CHROMA_DIR="${CHROMA_DIR:-./data/chroma}"
 TOP_K="${TOP_K:-4}"
+
+RAW_DIR="${ROOT_DIR}/knowledge_base/raw"
+CHROMA_PATH="${ROOT_DIR}/${CHROMA_DIR}"
 
 PASS=0
 FAIL=0
@@ -26,25 +27,24 @@ FAIL=0
 pass() { echo "  [PASS] $1"; PASS=$((PASS+1)); }
 fail() { echo "  [FAIL] $1"; FAIL=$((FAIL+1)); }
 
-echo "=== Local Chatbot + Football RAG Healthcheck ==="
+echo "=== Football RAG Agent Healthcheck ==="
 echo ""
 
-# 1. Ollama API
-echo "1. Ollama API (${OLLAMA_BASE_URL}/api/tags)"
-if curl -sf "${OLLAMA_BASE_URL}/api/tags" >/dev/null 2>&1; then
+# 1. Ollama + models
+echo "1. Ollama API + models (${OLLAMA_HOST})"
+if curl -sf "${OLLAMA_HOST}/api/tags" >/dev/null 2>&1; then
   pass "Ollama API reachable"
 else
   fail "Ollama API not reachable"
 fi
 
-# 2. Models available
-MODELS_JSON="$(curl -sf "${OLLAMA_BASE_URL}/api/tags" 2>/dev/null || echo '{}')"
+MODELS_JSON="$(curl -sf "${OLLAMA_HOST}/api/tags" 2>/dev/null || echo '{}')"
 
-echo "2. Base model '${BASE_MODEL}' available"
-if echo "${MODELS_JSON}" | grep -q "\"name\":\"${BASE_MODEL}:latest\"" || echo "${MODELS_JSON}" | grep -q "\"name\":\"${BASE_MODEL}\""; then
-  pass "Model '${BASE_MODEL}' found"
+echo "2. RAG model '${RAG_MODEL_NAME}' available"
+if echo "${MODELS_JSON}" | grep -q "\"name\":\"${RAG_MODEL_NAME}:latest\"" || echo "${MODELS_JSON}" | grep -q "\"name\":\"${RAG_MODEL_NAME}\""; then
+  pass "Model '${RAG_MODEL_NAME}' found"
 else
-  fail "Model '${BASE_MODEL}' not found (run ./scripts/setup.sh)"
+  fail "Model '${RAG_MODEL_NAME}' not found (run ./scripts/build_rag.sh)"
 fi
 
 echo "3. Embedding model '${EMBED_MODEL}' available"
@@ -54,54 +54,80 @@ else
   fail "Model '${EMBED_MODEL}' not found (run ./scripts/build_rag.sh)"
 fi
 
-echo "4. RAG model '${RAG_MODEL_NAME}' available"
-if echo "${MODELS_JSON}" | grep -q "\"name\":\"${RAG_MODEL_NAME}:latest\"" || echo "${MODELS_JSON}" | grep -q "\"name\":\"${RAG_MODEL_NAME}\""; then
-  pass "Model '${RAG_MODEL_NAME}' found"
+# 2. Raw articles
+echo "4. Scraped articles in ${RAW_DIR} (>= 1500 bytes each)"
+EXPECTED=15
+MISSING=0
+SMALL=0
+FOUND=0
+if [[ -d "${RAW_DIR}" ]]; then
+  for f in "${RAW_DIR}"/*.md; do
+    [[ -e "${f}" ]] || continue
+    FOUND=$((FOUND+1))
+    SIZE=$(wc -c < "${f}" 2>/dev/null || echo 0)
+    if [[ "${SIZE}" -lt 1500 ]]; then
+      SMALL=$((SMALL+1))
+      echo "    WARNING: $(basename "${f}") is ${SIZE} bytes (<1500)"
+    fi
+  done
 else
-  fail "Model '${RAG_MODEL_NAME}' not found (run ./scripts/build_rag.sh)"
+  MISSING=1
 fi
 
-# 5. Smoke test generate to general-assistant
-echo "5. Smoke test prompt to '${MODEL_NAME}'"
-SMOKE_RESP="$(curl -sf -X POST "${OLLAMA_BASE_URL}/api/generate" \
-  -H "Content-Type: application/json" \
-  -d "{\"model\":\"${MODEL_NAME}\",\"prompt\":\"Say hello in one sentence.\",\"stream\":false}" 2>/dev/null || echo '')"
-if [[ -n "${SMOKE_RESP}" ]] && echo "${SMOKE_RESP}" | grep -q '"response"'; then
-  RESP_TEXT="$(echo "${SMOKE_RESP}" | grep -o '"response":"[^"]*"' | head -1 | sed 's/"response":"//;s/"$//')"
-  pass "Smoke test responded: ${RESP_TEXT}"
+if [[ "${MISSING}" -eq 1 ]]; then
+  fail "Raw directory missing (run ./scripts/build_rag.sh)"
+elif [[ "${FOUND}" -lt "${EXPECTED}" ]]; then
+  fail "Only ${FOUND}/${EXPECTED} articles scraped"
 else
-  fail "Smoke test returned empty/invalid response"
+  pass "${FOUND}/${EXPECTED} articles present"
 fi
 
-# 6. ChromaDB index present
-echo "6. ChromaDB index at ${CHROMA_DIR} (collection football_kb)"
-CHROMA_PATH="${ROOT_DIR}/${CHROMA_DIR}"
+if [[ "${SMALL}" -gt 0 ]]; then
+  fail "${SMALL} article(s) smaller than 1500 bytes"
+else
+  pass "All articles >= 1500 bytes"
+fi
+
+# 3. ChromaDB
+echo "5. ChromaDB collection 'football_kb' vector count > 0"
 if [[ -d "${CHROMA_PATH}" ]] && [[ -n "$(ls -A "${CHROMA_PATH}" 2>/dev/null)" ]]; then
-  pass "ChromaDB directory exists and is non-empty"
-else
-  fail "ChromaDB directory missing/empty (run ./scripts/build_rag.sh)"
-fi
-
-# 7. RAG retrieval smoke test via query_cli.py
-echo "7. RAG retrieval smoke test (query_cli.py)"
-if [[ -f "${ROOT_DIR}/rag/query_cli.py" ]] && command -v uv >/dev/null 2>&1; then
-  RAG_TEST_RESP="$(UV_PROJECT="${ROOT_DIR}/rag" uv run python "${ROOT_DIR}/rag/query_cli.py" --question "What is the offside rule in football?" 2>/dev/null || true)"
-  if echo "${RAG_TEST_RESP}" | grep -qi "offside\|context\|football\|knowledge base"; then
-    pass "RAG retrieval returned a grounded answer"
+  VECTOR_COUNT="$(UV_PROJECT="${ROOT_DIR}/rag" uv run python -c "
+import chromadb, os
+from pathlib import Path
+from dotenv import load_dotenv
+load_dotenv(Path('${ROOT_DIR}/.env'))
+c = chromadb.PersistentClient(path='${CHROMA_PATH}')
+try:
+    col = c.get_collection(name='football_kb')
+    print(col.count())
+except Exception:
+    print(0)
+" 2>/dev/null || echo 0)"
+  if [[ "${VECTOR_COUNT}" -gt 0 ]]; then
+    pass "ChromaDB has ${VECTOR_COUNT} vector(s)"
   else
-    fail "RAG retrieval did not return a recognizable answer"
+    fail "ChromaDB collection has 0 vectors"
   fi
 else
-  fail "query_cli.py missing or uv not installed"
+  fail "ChromaDB directory missing/empty"
 fi
 
-# 8. Open WebUI HTTP
-echo "8. Open WebUI HTTP (http://127.0.0.1:${WEBUI_PORT})"
-WEBUI_CODE="$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:${WEBUI_PORT}/" 2>/dev/null || echo '000')"
-if [[ "${WEBUI_CODE}" =~ ^2[0-9][0-9]$ ]] || [[ "${WEBUI_CODE}" =~ ^3[0-9][0-9]$ ]]; then
-  pass "Open WebUI responded HTTP ${WEBUI_CODE}"
+# 4. App health endpoint
+echo "6. App health endpoint (http://${APP_HOST}:${APP_PORT}/api/health)"
+HEALTH_CODE="$(curl -s -o /dev/null -w "%{http_code}" "http://${APP_HOST}:${APP_PORT}/api/health" 2>/dev/null || echo '000')"
+if [[ "${HEALTH_CODE}" =~ ^2[0-9][0-9]$ ]]; then
+  pass "App /api/health returned HTTP ${HEALTH_CODE}"
 else
-  fail "Open WebUI returned HTTP ${WEBUI_CODE} (expected 2xx/3xx)"
+  fail "App /api/health returned HTTP ${HEALTH_CODE} (start with ./scripts/start_app.sh)"
+fi
+
+# 5. Live RAG CLI query
+echo "7. Live RAG CLI query (citing a source)"
+CLI_OUT="$(UV_PROJECT="${ROOT_DIR}/rag" uv run python "${ROOT_DIR}/rag/query_cli.py" --question "What is the offside rule in football?" --top-k "${TOP_K}" 2>/dev/null || true)"
+if echo "${CLI_OUT}" | grep -qiE "\[1\]|\[2\]|\[3\]|\[4\]" && echo "${CLI_OUT}" | grep -qiE "offside|context|football|knowledge base"; then
+  pass "RAG CLI returned a grounded answer with citations"
+else
+  fail "RAG CLI did not return a recognizable grounded answer"
 fi
 
 echo ""
@@ -110,7 +136,7 @@ echo "  PASS: ${PASS}"
 echo "  FAIL: ${FAIL}"
 if [[ "${FAIL}" -eq 0 ]]; then
   echo "  RESULT: ALL CHECKS PASSED"
-  echo "  Open WebUI live: http://localhost:${WEBUI_PORT}"
+  echo "  App live: http://localhost:${APP_PORT}"
   exit 0
 else
   echo "  RESULT: SOME CHECKS FAILED"

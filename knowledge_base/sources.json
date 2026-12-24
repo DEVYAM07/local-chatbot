@@ -1,5 +1,5 @@
 {
-  "description": "Curated English Wikipedia football articles for the Football RAG Chatbot knowledge base.",
+  "description": "Curated English Wikipedia football articles for the Football RAG Agent knowledge base.",
   "articles": [
     {
       "title": "Association football",
@@ -14,12 +14,32 @@
       "url": "https://en.wikipedia.org/wiki/Offside_(association_football)"
     },
     {
+      "title": "Video assistant referee",
+      "url": "https://en.wikipedia.org/wiki/Video_assistant_referee"
+    },
+    {
+      "title": "Penalty shoot-out (association football)",
+      "url": "https://en.wikipedia.org/wiki/Penalty_shoot-out_(association_football)"
+    },
+    {
+      "title": "Formation (association football)",
+      "url": "https://en.wikipedia.org/wiki/Formation_(association_football)"
+    },
+    {
+      "title": "FIFA",
+      "url": "https://en.wikipedia.org/wiki/FIFA"
+    },
+    {
       "title": "FIFA World Cup",
       "url": "https://en.wikipedia.org/wiki/FIFA_World_Cup"
     },
     {
       "title": "UEFA Champions League",
       "url": "https://en.wikipedia.org/wiki/UEFA_Champions_League"
+    },
+    {
+      "title": "UEFA European Championship",
+      "url": "https://en.wikipedia.org/wiki/UEFA_European_Championship"
     },
     {
       "title": "Premier League",
@@ -31,35 +51,15 @@
     },
     {
       "title": "Ballon d'Or",
-      "url": "https://en.wikipedia.org/wiki/Ballon_d'Or"
+      "url": "https://en.wikipedia.org/wiki/Ballon_d%27Or"
     },
     {
-      "title": "Video assistant referee",
-      "url": "https://en.wikipedia.org/wiki/Video_assistant_referee"
+      "title": "FIFA Women's World Cup",
+      "url": "https://en.wikipedia.org/wiki/FIFA_Women%27s_World_Cup"
     },
     {
-      "title": "Penalty shoot-out",
-      "url": "https://en.wikipedia.org/wiki/Penalty_shoot-out"
-    },
-    {
-      "title": "Formation (association football)",
-      "url": "https://en.wikipedia.org/wiki/Formation_(association_football)"
-    },
-    {
-      "title": "FIFA",
-      "url": "https://en.wikipedia.org/wiki/FIFA"
-    },
-    {
-      "title": "UEFA Europa League",
-      "url": "https://en.wikipedia.org/wiki/UEFA_Europa_League"
-    },
-    {
-      "title": "UEFA European Championship",
-      "url": "https://en.wikipedia.org/wiki/UEFA_European_Championship"
-    },
-    {
-      "title": "English Football League",
-      "url": "https://en.wikipedia.org/wiki/English_Football_League"
+      "title": "Copa América",
+      "url": "https://en.wikipedia.org/wiki/Copa_Am%C3%A9rica"
     }
   ]
 }

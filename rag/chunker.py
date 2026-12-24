@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Chunk cleaned Markdown articles and export JSONL for embedding.
 
-Reads ``knowledge_base/raw/*.md``, splits text by Markdown sections and
-paragraphs first, then by a sliding character window
-(CHUNK_SIZE=600, CHUNK_OVERLAP=100, never cutting mid-word). Attaches
-metadata (source_title, source_url, section, chunk_id) and writes
-``knowledge_base/chunks/chunks.jsonl``. Prints chunk count and average size.
+Reads ``knowledge_base/raw/*.md``, splits text by Markdown section headings
+first, then by paragraph/sentence-aware character windows
+(CHUNK_SIZE=600, CHUNK_OVERLAP=100, never cutting mid-word). Attaches flat
+metadata (source_title, source_url, section, chunk_index, chunk_id) and writes
+``knowledge_base/chunks/chunks.jsonl``. Prints total files, total chunks, and
+min/avg/max chunk length.
 """
 
 from __future__ import annotations
@@ -14,7 +15,6 @@ import json
 import os
 import re
 from pathlib import Path
-from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
@@ -29,6 +29,7 @@ CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "600"))
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "100"))
 
 FRONTMATTER_RE = re.compile(r"---\s*\n(.*?)\n---\s*\n", re.DOTALL)
+HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 
 
 def parse_frontmatter(text: str) -> tuple[dict, str]:
@@ -63,10 +64,10 @@ def split_into_blocks(text: str) -> list[tuple[str, str]]:
         if not stripped:
             flush_para()
             continue
-        if stripped.startswith("#"):
+        m = HEADING_RE.match(stripped)
+        if m:
             flush_para()
-            heading = stripped.lstrip("#").strip()
-            current_section = heading or current_section
+            current_section = m.group(2).strip() or current_section
             continue
         current_paragraph.append(stripped)
     flush_para()
@@ -82,7 +83,6 @@ def window_split(text: str, size: int, overlap: int) -> list[str]:
     while start < len(text):
         end = min(start + size, len(text))
         if end < len(text):
-            # Back up to the last space to avoid cutting mid-word.
             last_space = text.rfind(" ", start, end)
             if last_space > start:
                 end = last_space
@@ -114,11 +114,13 @@ def main() -> None:
         source_url = meta.get("source_url", "")
 
         blocks = split_into_blocks(body)
+        chunk_index = 0
         for section, block in blocks:
             windows = window_split(block, CHUNK_SIZE, CHUNK_OVERLAP)
             for window in windows:
                 record = {
                     "chunk_id": f"chunk-{chunk_id:05d}",
+                    "chunk_index": chunk_index,
                     "source_title": source_title,
                     "source_url": source_url,
                     "section": section,
@@ -127,16 +129,23 @@ def main() -> None:
                 records.append(record)
                 total_chars += len(window)
                 chunk_id += 1
+                chunk_index += 1
 
     with CHUNKS_FILE.open("w", encoding="utf-8") as f:
         for record in records:
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
     count = len(records)
-    avg_size = (total_chars / count) if count else 0
+    sizes = [len(r["text"]) for r in records]
+    avg_size = (sum(sizes) / count) if count else 0
+    min_size = min(sizes) if sizes else 0
+    max_size = max(sizes) if sizes else 0
+
     print(f"[chunker] Processed {len(md_files)} article(s).")
     print(f"[chunker] Total chunks: {count}")
-    print(f"[chunker] Average chunk size: {avg_size:.1f} chars")
+    print(f"[chunker] Min chunk size: {min_size} chars")
+    print(f"[chunker] Avg chunk size: {avg_size:.1f} chars")
+    print(f"[chunker] Max chunk size: {max_size} chars")
     print(f"[chunker] Wrote {CHUNKS_FILE.relative_to(ROOT)}")
 
 

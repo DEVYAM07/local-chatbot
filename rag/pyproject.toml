@@ -1,11 +1,13 @@
 [project]
 name = "football-rag"
-version = "0.1.0"
-description = "Football RAG pipeline for local Ollama + ChromaDB on macOS"
+version = "0.2.0"
+description = "Football RAG Agent pipeline for local Ollama + ChromaDB on macOS"
 requires-python = ">=3.11,<3.13"
 dependencies = [
+  "fastapi>=0.111.0",
+  "uvicorn>=0.30.0",
+  "httpx>=0.27.0",
   "requests>=2.31.0",
-  "beautifulsoup4>=4.12.0",
   "chromadb>=0.5.0",
   "python-dotenv>=1.0.0",
 ]

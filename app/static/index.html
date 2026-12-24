@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Football RAG Agent</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-inner">
+        <header class="brand">
+          <div class="brand-mark">⚽</div>
+          <div>
+            <div class="brand-name">Football RAG Agent</div>
+            <div class="brand-sub">Local Ollama + ChromaDB</div>
+          </div>
+        </header>
+
+        <div class="status-pill" id="statusPill">
+          <span class="status-dot" id="statusDot"></span>
+          <span class="status-text" id="statusText">Checking&hellip;</span>
+        </div>
+
+        <div class="sidebar-section">
+          <button class="btn btn-primary btn-full" id="newChatBtn">New Chat</button>
+          <div class="form-row">
+            <label class="form-label">Top-K Chunks</label>
+            <select class="form-select" id="topKSelect">
+              <option value="3">3</option>
+              <option value="4" selected>4</option>
+              <option value="5">5</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="sidebar-section">
+          <div class="section-title">Indexed Knowledge Base</div>
+          <div class="kb-list" id="kbList">
+            <div class="kb-item kb-loading">Loading sources&hellip;</div>
+          </div>
+          <div class="kb-count" id="kbCount">0 articles &bull; 0 chunks</div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="splitter" id="splitter"></div>
+
+    <main class="main">
+      <div class="main-inner">
+        <header class="main-header">
+          <button class="btn btn-icon" id="toggleSidebar" aria-label="Toggle sidebar">☰</button>
+          <div class="main-title">Football Agent</div>
+        </header>
+
+        <div class="chat-container" id="chatContainer">
+          <div class="empty-state" id="emptyState">
+            <div class="empty-icon">🏟️</div>
+            <div class="empty-title">Ask the Football Agent</div>
+            <div class="empty-desc">
+              Questions are answered strictly from your indexed Football Knowledge Base.
+            </div>
+            <div class="starters" id="starters">
+              <button class="starter" data-q="Explain the offside rule in football">Explain the offside rule</button>
+              <button class="starter" data-q="How does VAR work and what can it review?">How does VAR work?</button>
+              <button class="starter" data-q="How does a penalty shoot-out work?">Penalty shoot-out rules</button>
+              <button class="starter" data-q="What is the format of the UEFA Champions League?">Champions League format</button>
+            </div>
+          </div>
+
+          <div class="messages" id="messages"></div>
+        </div>
+
+        <form class="prompt-bar" id="promptBar" autocomplete="off">
+          <textarea id="messageInput" rows="1" placeholder="Ask a football question&hellip;" spellcheck="false"></textarea>
+          <button type="button" class="btn btn-stop" id="stopBtn" title="Stop generation">■</button>
+          <button type="submit" class="btn btn-primary" id="sendBtn">Send</button>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build the Football RAG pipeline on macOS (8 GB RAM).
-# Pulls nomic-embed-text, builds football-assistant, installs rag deps via uv,
+# Build the Football RAG Agent on macOS (8 GB RAM).
+# Pulls nomic-embed-text, builds football-assistant, installs deps via uv,
 # then runs scraper -> chunker -> embed_index in sequence.
 set -euo pipefail
 
@@ -12,13 +12,13 @@ if [[ -f "${ENV_FILE}" ]]; then
   set -a; . "${ENV_FILE}"; set +a
 fi
 
-OLLAMA_BASE_URL="${OLLAMA_BASE_URL:-http://127.0.0.1:11434}"
+OLLAMA_HOST="${OLLAMA_HOST:-http://127.0.0.1:11434}"
 EMBED_MODEL="${EMBED_MODEL:-nomic-embed-text}"
 RAG_MODEL_NAME="${RAG_MODEL_NAME:-football-assistant}"
 BASE_MODEL="${BASE_MODEL:-llama3.2:3b}"
 
 echo "============================================================"
-echo "  Football RAG Build (8 GB macOS)"
+echo "  Football RAG Agent Build (8 GB macOS)"
 echo "============================================================"
 echo ""
 
@@ -38,14 +38,13 @@ fi
 echo "[OK] uv: $(uv --version 2>/dev/null || echo 'version unknown')"
 
 # 3. Ensure Ollama is reachable
-if ! curl -sf "${OLLAMA_BASE_URL}/api/tags" >/dev/null 2>&1; then
+if ! curl -sf "${OLLAMA_HOST}/api/tags" >/dev/null 2>&1; then
   echo "[INFO] Starting ollama serve..."
-  OLLAMA_KV_CACHE_TYPE="${OLLAMA_KV_CACHE_TYPE:-q8_0}" \
   OLLAMA_MAX_LOADED_MODELS="${OLLAMA_MAX_LOADED_MODELS:-2}" \
-  nohup ollama serve >"${ROOT_DIR}/logs/ollama.log" 2>&1 &
+    nohup ollama serve >"${ROOT_DIR}/logs/ollama.log" 2>&1 &
   for i in $(seq 1 30); do
-    if curl -sf "${OLLAMA_BASE_URL}/api/tags" >/dev/null 2>&1; then
-      echo "[OK] Ollama reachable at ${OLLAMA_BASE_URL}"
+    if curl -sf "${OLLAMA_HOST}/api/tags" >/dev/null 2>&1; then
+      echo "[OK] Ollama reachable at ${OLLAMA_HOST}"
       break
     fi
     if [[ "${i}" -eq 30 ]]; then
@@ -55,7 +54,7 @@ if ! curl -sf "${OLLAMA_BASE_URL}/api/tags" >/dev/null 2>&1; then
     sleep 1
   done
 else
-  echo "[OK] Ollama reachable at ${OLLAMA_BASE_URL}"
+  echo "[OK] Ollama reachable at ${OLLAMA_HOST}"
 fi
 
 # 4. Pull embedding model
@@ -67,18 +66,18 @@ echo "[OK] '${EMBED_MODEL}' pulled"
 # 5. Build football-assistant
 echo ""
 echo "[2/4] Building '${RAG_MODEL_NAME}' from Modelfile.football-rag..."
-if curl -sf "${OLLAMA_BASE_URL}/api/tags" | grep -q "\"name\":\"${RAG_MODEL_NAME}:latest\""; then
+if curl -sf "${OLLAMA_HOST}/api/tags" | grep -q "\"name\":\"${RAG_MODEL_NAME}:latest\""; then
   echo "[INFO] '${RAG_MODEL_NAME}' already exists. Deleting and rebuilding..."
   ollama rm "${RAG_MODEL_NAME}" >/dev/null 2>&1 || true
 fi
 ollama create "${RAG_MODEL_NAME}" -f "${ROOT_DIR}/Modelfile.football-rag"
 echo "[OK] '${RAG_MODEL_NAME}' created"
 
-# 6. Sync rag dependencies via uv
+# 6. Sync dependencies via uv (single project at rag/)
 echo ""
-echo "[3/4] Installing RAG Python dependencies via uv..."
+echo "[3/4] Installing Python dependencies via uv..."
 uv sync --project "${ROOT_DIR}/rag" --python 3.12
-echo "[OK] RAG dependencies installed"
+echo "[OK] Dependencies installed"
 
 # 7. Run RAG pipeline
 echo ""
@@ -95,6 +94,7 @@ UV_PROJECT="${ROOT_DIR}/rag" uv run python "${ROOT_DIR}/rag/embed_index.py"
 
 echo ""
 echo "============================================================"
-echo "  Football RAG build complete."
-echo "  Test with: UV_PROJECT=${ROOT_DIR}/rag uv run python ${ROOT_DIR}/rag/query_cli.py --question \"Explain the offside rule\""
+echo "  Football RAG Agent build complete."
+echo "  Start app: ./scripts/start_app.sh"
+echo "  Test URL:  http://localhost:${APP_PORT:-8000}"
 echo "============================================================"
