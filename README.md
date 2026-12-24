@@ -1,4 +1,4 @@
-# Local Chatbot Prototype (8 GB macOS)
+# Local Chatbot Prototype
 
 A clean, fast, local ChatGPT-style chatbot running natively on macOS with Ollama (`llama3.2:3b`) and Open WebUI (served via `uvx`, no Docker Desktop required).
 
