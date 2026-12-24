@@ -13,6 +13,7 @@ Provides reusable functions used by both ``rag/query_cli.py`` (CLI) and
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sys
 import time
@@ -24,6 +25,13 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parents[1]
 CHROMA_DIR = ROOT / "data" / "chroma"
 STATS_FILE = ROOT / "data" / "kb_stats.json"
+LOG_DIR = ROOT / "logs"
+LOG_DIR.mkdir(parents=True, exist_ok=True)
+logging.basicConfig(
+    filename=str(LOG_DIR / "app.log"),
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(message)s",
+)
 
 load_dotenv(ROOT / ".env")
 
@@ -89,12 +97,6 @@ def health_status() -> dict:
     }
 
     # Ollama + models.
-    try:
-        resp = requests_post(f"{OLLAMA_HOST}/api/tags", {"dummy": True}, stream=False)
-        # /api/tags is GET; use requests.get directly.
-    except Exception:  # noqa: BLE001
-        pass
-
     import requests
 
     try:
@@ -107,6 +109,7 @@ def health_status() -> dict:
         status["embed_model_available"] = EMBED_MODEL.split(":")[0] in short_names
     except Exception as exc:  # noqa: BLE001
         status["error"] = f"Ollama unreachable: {exc}"
+        logging.warning("Ollama health check failed: %s", exc)
 
     # ChromaDB.
     try:
@@ -218,28 +221,32 @@ def stream_answer(question: str, history: list[dict] | None, top_k: int = TOP_K_
     try:
         chunks = retrieve(question, top_k)
     except Exception as exc:  # noqa: BLE001
-        yield {"event": "error", "data": str(exc)}
+        logging.exception("Retrieval failed for question: %s", question)
+        yield {"event": "error", "data": {"message": "Unable to answer right now. Please try again."}}
         return
 
-    sources_payload = [
-        {
-            "rank": ch["rank"],
-            "source_title": ch["source_title"],
-            "source_url": ch["source_url"],
-            "section": ch["section"],
-            "similarity": round(ch["similarity"] * 100, 1),
-            "excerpt": ch["text"][:300],
-        }
-        for ch in chunks
-    ]
+    # Deduplicate sources by article title, keeping highest similarity.
+    seen_titles: dict[str, dict] = {}
+    for ch in chunks:
+        title = ch["source_title"]
+        if title not in seen_titles or ch["similarity"] > seen_titles[title]["similarity"]:
+            seen_titles[title] = {
+                "rank": ch["rank"],
+                "source_title": ch["source_title"],
+                "source_url": ch["source_url"],
+                "section": ch["section"],
+                "similarity": ch["similarity"],
+                "excerpt": ch["text"][:300],
+            }
+    sources_payload = list(seen_titles.values())
     yield {"event": "sources", "data": sources_payload}
 
     if not chunks:
         yield {
             "event": "token",
-            "data": "I don't have enough information in my Football Knowledge Base to answer that.",
+            "data": {"text": "I don't have enough information in my Football Knowledge Base to answer that."},
         }
-        yield {"event": "done", "data": {"duration": round(time.time() - start, 2)}}
+        yield {"event": "done", "data": {"ok": True}}
         return
 
     messages = build_rag_messages(question, chunks, history)
@@ -268,14 +275,12 @@ def stream_answer(question: str, history: list[dict] | None, top_k: int = TOP_K_
             content = msg.get("content", "")
             if content:
                 full.append(content)
-                yield {"event": "token", "data": content}
+                yield {"event": "token", "data": {"text": content}}
             if data.get("done"):
                 break
     except Exception as exc:  # noqa: BLE001
-        yield {"event": "error", "data": f"Generation failed: {exc}"}
+        logging.exception("Generation failed for question: %s", question)
+        yield {"event": "error", "data": {"message": "Unable to answer right now. Please try again."}}
         return
 
-    yield {"event": "done", "data": {
-        "duration": round(time.time() - start, 2),
-        "sources": len(chunks),
-    }}
+    yield {"event": "done", "data": {"ok": True}}
