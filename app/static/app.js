@@ -1,3 +1,5 @@
+'use strict';
+
 const BASE = window.location.origin;
 const API_HEALTH = `${BASE}/api/health`;
 const API_SOURCES = `${BASE}/api/sources`;
@@ -431,7 +433,7 @@ function startConversation(message) {
           }
           dataStr = dataStr.trim();
           if (!eventName || !dataStr) continue;
-          handleSSE(eventName, dataStr, { pill, body, bot });
+          handleSSE(eventName, dataStr, { pill, body, bot, userMessage: message });
         }
       }
 
@@ -444,10 +446,10 @@ function startConversation(message) {
           if (line.startsWith("event: ")) eventName = line.slice(7).trim();
           else if (line.startsWith("data: ")) dataStr += line.slice(6) + "\n";
         }
-        if (eventName) handleSSE(eventName, dataStr.trim(), { pill, body, bot });
+        if (eventName) handleSSE(eventName, dataStr.trim(), { pill, body, bot, userMessage: message });
       }
 
-      handleSSE("done", "{}", { pill, body, bot });
+      handleSSE("done", "{}", { pill, body, bot, userMessage: message });
     })
     .catch((err) => {
       hideTyping();
@@ -500,7 +502,8 @@ function handleSSE(event, data, ui) {
       bubble.parentNode.insertBefore(actions, body.nextSibling);
       pill.addEventListener("click", () => body.classList.toggle("open"));
       copyBtn.addEventListener("click", () => {
-        navigator.clipboard.writeText(fullText).then(() => {
+        const bubbleText = ui.bot.querySelector(".bubble").textContent || "";
+        navigator.clipboard.writeText(bubbleText).then(() => {
           const orig = copyBtn.textContent;
           copyBtn.textContent = "✓";
           setTimeout(() => (copyBtn.textContent = orig), 1200);
@@ -545,7 +548,7 @@ function handleSSE(event, data, ui) {
         renderChatLists();
       }
     } else {
-      addChat(message, fullText, fullSources);
+      addChat(ui.userMessage, fullText, fullSources);
     }
     scrollBottom();
   } else if (event === "error") {
