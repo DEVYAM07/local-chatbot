@@ -1,4 +1,4 @@
-# Football RAG Agent (8 GB macOS)
+# Football RAG Agent
 
 A standalone, dedicated Football RAG Agent backed by **Ollama**, **ChromaDB**, and a custom **dark-mode FastAPI web UI** — completely replacing Open WebUI. Optimized for an 8 GB RAM macOS machine.
 
