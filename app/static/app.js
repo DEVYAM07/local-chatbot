@@ -20,6 +20,7 @@
     headerToggle: document.getElementById('headerToggle'),
     newChatBtn: document.getElementById('newChatBtn'),
     searchChats: document.getElementById('searchChats'),
+    searchClear: document.getElementById('searchClear'),
     chatList: document.getElementById('chatList'),
     prevChatList: document.getElementById('prevChatList'),
     topicsBtn: document.getElementById('topicsBtn'),
@@ -47,6 +48,7 @@
   let typingEl = null;
   let topicsOpen = false;
   let view = 'welcome';
+  let searchQuery = '';
 
   /* ---------- Storage helpers ---------- */
   function loadChats() {
@@ -191,21 +193,40 @@
   }
 
   /* ---------- Chat list ---------- */
+  function matchesQuery(chat, query) {
+    if (!query) return true;
+    const q = query.toLowerCase();
+    const title = (chat.title || '').toLowerCase();
+    if (title.includes(q)) return true;
+    return (chat.messages || []).some((m) => {
+      const text = (m.text || m.content || '').toLowerCase();
+      return text.includes(q);
+    });
+  }
+
   function renderChatLists() {
     const now = new Date();
     const todayStr = now.toDateString();
 
-    const todayChats = chats.filter((c) => c.date === todayStr);
-    const prevChats = chats.filter((c) => c.date !== todayStr);
+    const filtered = chats.filter((c) => matchesQuery(c, searchQuery));
+    const todayChats = filtered.filter((c) => c.date === todayStr);
+    const prevChats = filtered.filter((c) => c.date !== todayStr);
 
-    function render(listEl, list) {
+    const todaySection = els.chatList.parentElement;
+    const prevSection = els.prevChatList.parentElement;
+
+    function render(sectionEl, listEl, list, emptyLabel) {
       if (!list.length) {
-        listEl.innerHTML =
-          '<div class="empty-chats">' +
-          (list === todayChats ? 'No conversations yet' : 'No past conversations') +
-          '</div>';
+        listEl.innerHTML = '';
+        if (searchQuery) {
+          sectionEl.style.display = 'none';
+        } else {
+          sectionEl.style.display = '';
+          listEl.innerHTML = '<div class="empty-chats">' + escapeHtml(emptyLabel) + '</div>';
+        }
         return;
       }
+      sectionEl.style.display = '';
       listEl.innerHTML = list
         .map(
           (c) =>
@@ -231,8 +252,14 @@
         .join('');
     }
 
-    render(els.chatList, todayChats);
-    render(els.prevChatList, prevChats);
+    render(todaySection, els.chatList, todayChats, 'No conversations yet');
+    render(prevSection, els.prevChatList, prevChats, 'No past conversations');
+
+    if (searchQuery && filtered.length === 0) {
+      todaySection.style.display = '';
+      prevSection.style.display = 'none';
+      els.chatList.innerHTML = '<div class="empty-chats">No matching chats</div>';
+    }
 
     document.querySelectorAll('.chat-item').forEach((el) => {
       el.addEventListener('click', (e) => {
@@ -697,6 +724,34 @@
 
   /* ---------- New chat ---------- */
   els.newChatBtn.addEventListener('click', newChat);
+
+  /* ---------- Search chats ---------- */
+  function updateSearchClear() {
+    els.searchClear.hidden = !els.searchChats.value;
+  }
+
+  els.searchChats.addEventListener('input', (e) => {
+    searchQuery = (e.target.value || '').trim().toLowerCase();
+    updateSearchClear();
+    renderChatLists();
+  });
+
+  els.searchChats.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      els.searchChats.value = '';
+      searchQuery = '';
+      updateSearchClear();
+      renderChatLists();
+    }
+  });
+
+  els.searchClear.addEventListener('click', () => {
+    els.searchChats.value = '';
+    searchQuery = '';
+    updateSearchClear();
+    els.searchChats.focus();
+    renderChatLists();
+  });
 
   /* ---------- Init ---------- */
   function init() {
