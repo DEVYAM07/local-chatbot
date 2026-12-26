@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Football Assistant</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app">
+    <button class="nav-toggle" id="navToggle" aria-label="Open navigation">☰</button>
+
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-inner">
+        <header class="brand">
+          <svg class="brand-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M12 3a9 9 0 0 0-7.07 10.93 9 9 0 0 0 14.14 0A9 9 0 0 0 12 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>
+            <path d="M8.5 12.5a1 1 0 1 1 0 2 1 1 0 0 1 0-2M15.5 12.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div class="brand-text">Football Assistant</div>
+          <button class="close-sidebar" id="closeSidebar" aria-label="Close navigation">✕</button>
+        </header>
+
+        <div class="sidebar-section">
+          <button class="btn btn-primary btn-full" id="newChatBtn">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M12 2v20M2 12h20" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            New Chat
+          </button>
+
+          <div class="search-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <input type="text" id="searchChats" placeholder="Search chats" />
+            <button type="button" class="search-clear" id="searchClear" aria-label="Clear search" hidden>×</button>
+          </div>
+        </div>
+
+        <div class="sidebar-section chats-section">
+          <div class="section-header">
+            <span class="section-title">Today</span>
+          </div>
+          <div class="chat-list" id="chatList">
+            <div class="empty-chats">No conversations yet</div>
+          </div>
+        </div>
+
+        <div class="sidebar-section chats-section">
+          <div class="section-header">
+            <span class="section-title">Previous</span>
+          </div>
+          <div class="chat-list" id="prevChatList">
+            <div class="empty-chats">No past conversations</div>
+          </div>
+        </div>
+
+        <div class="spacer"></div>
+
+        <div class="topics-wrap">
+          <button class="btn topics-btn" id="topicsBtn" aria-expanded="false" aria-controls="topicsPanel">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Covered Topics <span class="topics-count">(15)</span>
+          </button>
+          <div class="topics-panel" id="topicsPanel" hidden>
+            <div class="topics-list" id="topicsList"></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="backdrop" id="backdrop"></div>
+
+    <main class="main">
+      <header class="main-header">
+        <button class="header-toggle" id="headerToggle" aria-label="Open navigation">☰</button>
+        <div class="chat-title" id="chatTitle">New Conversation</div>
+      </header>
+
+      <div class="chat-container" id="chatContainer">
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon">⚽</div>
+          <div class="empty-title">Football Assistant</div>
+          <div class="empty-desc">Ask anything about football &mdash; rules, competitions, history, and more.</div>
+
+          <div class="composer-wrap centered">
+            <div class="composer">
+              <textarea id="welcomeInput" rows="1" placeholder="Ask anything about football..." spellcheck="false"></textarea>
+              <button type="button" class="btn send" id="welcomeSend" title="Send">
+                <svg class="send-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                  <path d="M5 3l10 11-10 11z" stroke="#111111" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="suggested">
+            <span class="suggested-label">Suggested</span>
+            <div class="chips" id="chips">
+              <button class="chip" data-q="Explain the offside rule">
+                <strong>Explain the offside rule</strong>
+                <span>When is a player penalized for being offside?</span>
+              </button>
+              <button class="chip" data-q="How VAR works">
+                <strong>How VAR works</strong>
+                <span>Reviewable match incidents and referee protocol</span>
+              </button>
+              <button class="chip" data-q="UEFA Champions League format">
+                <strong>UEFA Champions League format</strong>
+                <span>Structure, history, and how clubs qualify</span>
+              </button>
+              <button class="chip" data-q="Penalty shoot-out rules">
+                <strong>Penalty shoot-out rules</strong>
+                <span>Order of kicks, sudden death, and regulations</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="messages" id="messages"></div>
+      </div>
+
+      <div class="composer-dock">
+        <div class="composer-dock-inner">
+          <form id="promptForm" autocomplete="off">
+            <textarea id="messageInput" rows="1" placeholder="Ask anything about football..." spellcheck="false"></textarea>
+            <button type="button" class="btn stop hidden" id="stopBtn" title="Stop">
+              <svg class="stop-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="flex-shrink:0">
+                <rect x="7" y="7" width="10" height="10" stroke="#111111" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <button type="submit" class="btn send" id="sendBtn" title="Send">
+              <svg class="send-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="flex-shrink:0">
+                <path d="M5 3l10 11-10 11z" stroke="#111111" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </form>
+          <span class="dock-footer">Answers are grounded in curated football references.</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

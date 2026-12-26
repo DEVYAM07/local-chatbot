@@ -1,0 +1,65 @@
+{
+  "description": "Curated English Wikipedia football articles for the Football RAG Agent knowledge base.",
+  "articles": [
+    {
+      "title": "Association football",
+      "url": "https://en.wikipedia.org/wiki/Association_football"
+    },
+    {
+      "title": "Laws of the Game (association football)",
+      "url": "https://en.wikipedia.org/wiki/Laws_of_the_Game_(association_football)"
+    },
+    {
+      "title": "Offside (association football)",
+      "url": "https://en.wikipedia.org/wiki/Offside_(association_football)"
+    },
+    {
+      "title": "Video assistant referee",
+      "url": "https://en.wikipedia.org/wiki/Video_assistant_referee"
+    },
+    {
+      "title": "Penalty shoot-out (association football)",
+      "url": "https://en.wikipedia.org/wiki/Penalty_shoot-out_(association_football)"
+    },
+    {
+      "title": "Formation (association football)",
+      "url": "https://en.wikipedia.org/wiki/Formation_(association_football)"
+    },
+    {
+      "title": "FIFA",
+      "url": "https://en.wikipedia.org/wiki/FIFA"
+    },
+    {
+      "title": "FIFA World Cup",
+      "url": "https://en.wikipedia.org/wiki/FIFA_World_Cup"
+    },
+    {
+      "title": "UEFA Champions League",
+      "url": "https://en.wikipedia.org/wiki/UEFA_Champions_League"
+    },
+    {
+      "title": "UEFA European Championship",
+      "url": "https://en.wikipedia.org/wiki/UEFA_European_Championship"
+    },
+    {
+      "title": "Premier League",
+      "url": "https://en.wikipedia.org/wiki/Premier_League"
+    },
+    {
+      "title": "La Liga",
+      "url": "https://en.wikipedia.org/wiki/La_Liga"
+    },
+    {
+      "title": "Ballon d'Or",
+      "url": "https://en.wikipedia.org/wiki/Ballon_d%27Or"
+    },
+    {
+      "title": "FIFA Women's World Cup",
+      "url": "https://en.wikipedia.org/wiki/FIFA_Women%27s_World_Cup"
+    },
+    {
+      "title": "Copa América",
+      "url": "https://en.wikipedia.org/wiki/Copa_Am%C3%A9rica"
+    }
+  ]
+}
